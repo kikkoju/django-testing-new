@@ -1,0 +1,126 @@
+from http import HTTPStatus
+
+import pytest
+from news.models import Comment
+
+
+def test_anonymous_cannot_create_comment(
+        client,
+        urls,
+        db,
+):
+    comments_before = Comment.objects.count()
+
+    response = client.post(
+        urls['detail'],
+        data={'text': 'Текст комментария'},
+    )
+
+    assert response.status_code == HTTPStatus.FOUND
+    assert response.url == f"{urls['login']}?next={urls['detail']}"
+    assert Comment.objects.count() == comments_before
+
+
+def test_author_can_create_own_comment(
+        author,
+        author_client,
+        news,
+        urls,
+):
+    existing_ids = set(Comment.objects.values_list('pk', flat=True))
+
+    response = author_client.post(
+        urls['detail'],
+        data={'text': 'Отправленный текст'},
+    )
+
+    new_comments = Comment.objects.exclude(pk__in=existing_ids)
+    assert response.status_code == HTTPStatus.FOUND
+    assert response.url == f"{urls['detail']}#comments"
+    assert new_comments.count() == 1
+
+    created_comment = new_comments.get()
+    assert created_comment.news == news
+    assert created_comment.author == author
+    assert created_comment.text == 'Отправленный текст'
+
+
+def test_comment_with_bad_word_is_not_saved(
+        author_client,
+        db,
+        urls
+):
+    comments_before = Comment.objects.count()
+
+    response = author_client.post(
+        urls['detail'],
+        data={'text': 'Комментарий со словом редиска'}
+    )
+
+    assert response.status_code == HTTPStatus.OK
+    assert response.context['form'].errors['text'] == ['Не ругайтесь!']
+    assert Comment.objects.count() == comments_before
+
+
+def test_author_can_edit_own_comment(
+        comment,
+        author_client,
+        urls,
+):
+    url = urls['edit']
+    comment_count = Comment.objects.count()
+
+    response = author_client.post(
+        url,
+        data={'text': 'Изменённый текст'}
+    )
+
+    updated_comment = Comment.objects.get(pk=comment.pk)
+    assert response.status_code == HTTPStatus.FOUND
+    assert response.url == f"{urls['detail']}#comments"
+    assert Comment.objects.count() == comment_count
+    assert updated_comment.news == comment.news
+    assert updated_comment.author == comment.author
+    assert updated_comment.text == 'Изменённый текст'
+
+
+def test_author_can_delete_own_comment(
+        comment,
+        author_client,
+        urls,
+):
+    url = urls['delete']
+
+    response = author_client.post(url)
+
+    assert response.status_code == HTTPStatus.FOUND
+    assert response.url == f"{urls['detail']}#comments"
+    assert not Comment.objects.filter(pk=comment.pk).exists()
+
+
+@pytest.mark.parametrize(
+    'action',
+    ('edit', 'delete')
+)
+def test_reader_cannot_change_comment(
+        action,
+        comment,
+        reader_client,
+        urls,
+):
+    original_news = comment.news
+    original_author = comment.author
+    original_text = comment.text
+
+    comment_count = Comment.objects.count()
+
+    response = reader_client.post(
+        urls[action],
+        data={'text': 'Чужой комментарий'},
+    )
+
+    assert response.status_code == HTTPStatus.NOT_FOUND
+    assert Comment.objects.count() == comment_count
+    assert comment.news == original_news
+    assert comment.author == original_author
+    assert comment.text == original_text
