@@ -1,6 +1,9 @@
 from http import HTTPStatus
 
 import pytest
+from pytest_django.asserts import assertFormError
+
+from news.forms import BAD_WORDS, WARNING
 from news.models import Comment
 
 
@@ -24,14 +27,16 @@ def test_anonymous_cannot_create_comment(
 def test_author_can_create_own_comment(
         author,
         author_client,
+        comment,
         news,
         urls,
 ):
+    form_data = {'text': comment.text}
     existing_ids = set(Comment.objects.values_list('pk', flat=True))
 
     response = author_client.post(
         urls['detail'],
-        data={'text': 'Отправленный текст'},
+        data=form_data,
     )
 
     new_comments = Comment.objects.exclude(pk__in=existing_ids)
@@ -42,10 +47,12 @@ def test_author_can_create_own_comment(
     created_comment = new_comments.get()
     assert created_comment.news == news
     assert created_comment.author == author
-    assert created_comment.text == 'Отправленный текст'
+    assert created_comment.text == form_data['text']
 
 
+@pytest.mark.parametrize('bad_word', BAD_WORDS)
 def test_comment_with_bad_word_is_not_saved(
+        bad_word,
         author_client,
         db,
         urls
@@ -54,11 +61,11 @@ def test_comment_with_bad_word_is_not_saved(
 
     response = author_client.post(
         urls['detail'],
-        data={'text': 'Комментарий со словом редиска'}
+        data={'text': f'Комментарий со словом {bad_word}'},
     )
 
     assert response.status_code == HTTPStatus.OK
-    assert response.context['form'].errors['text'] == ['Не ругайтесь!']
+    assertFormError(response.context['form'], 'text', WARNING)
     assert Comment.objects.count() == comments_before
 
 
@@ -108,10 +115,6 @@ def test_reader_cannot_change_comment(
         reader_client,
         urls,
 ):
-    original_news = comment.news
-    original_author = comment.author
-    original_text = comment.text
-
     comment_count = Comment.objects.count()
 
     response = reader_client.post(
@@ -119,8 +122,10 @@ def test_reader_cannot_change_comment(
         data={'text': 'Чужой комментарий'},
     )
 
+    update_comment = Comment.objects.get(pk=comment.pk)
+
     assert response.status_code == HTTPStatus.NOT_FOUND
     assert Comment.objects.count() == comment_count
-    assert comment.news == original_news
-    assert comment.author == original_author
-    assert comment.text == original_text
+    assert update_comment.news == comment.news
+    assert update_comment.author == comment.author
+    assert update_comment.text == comment.text

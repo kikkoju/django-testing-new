@@ -1,12 +1,15 @@
 from datetime import timedelta
 
 import pytest
-
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 
-from news.models import News, Comment
+from news.models import Comment, News
+
+NEWS_AGE_DAYS = 10
+NEWS_COUNT = 11
+COMMENTS_COUNT = 3
 
 
 @pytest.fixture
@@ -52,7 +55,7 @@ def comment(news, author, db):
 
 @pytest.fixture
 def news_list(db):
-    first_date = timezone.localdate() - timedelta(days=10)
+    first_date = timezone.localdate() - timedelta(days=NEWS_AGE_DAYS)
 
     return News.objects.bulk_create(
         [
@@ -61,7 +64,7 @@ def news_list(db):
                 text='Текст тестовой новости',
                 date=first_date + timedelta(days=index),
             )
-            for index in range(10 + 1)
+            for index in range(NEWS_COUNT)
         ]
     )
 
@@ -70,7 +73,7 @@ def news_list(db):
 def comments(author, news, db):
     base_time = timezone.now()
 
-    for index in range(3):
+    for index in range(COMMENTS_COUNT):
         comment = Comment.objects.create(
             news=news,
             author=author,
