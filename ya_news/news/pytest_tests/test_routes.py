@@ -4,18 +4,16 @@ import pytest
 
 
 @pytest.mark.parametrize(
-    ('name', 'client_fixture', 'expected_status', 'redirect_to_login'),
+    ('name', 'client_fixture', 'expected_status'),
     [
-        ('home', 'client', HTTPStatus.OK, False),
-        ('detail', 'client', HTTPStatus.OK, False),
-        ('login', 'client', HTTPStatus.OK, False),
-        ('signup', 'client', HTTPStatus.OK, False),
-        ('edit', 'author_client', HTTPStatus.OK, False),
-        ('delete', 'author_client', HTTPStatus.OK, False),
-        ('edit', 'reader_client', HTTPStatus.NOT_FOUND, False),
-        ('delete', 'reader_client', HTTPStatus.NOT_FOUND, False),
-        ('edit', 'client', HTTPStatus.FOUND, True),
-        ('delete', 'client', HTTPStatus.FOUND, True),
+        ('home', 'client', HTTPStatus.OK),
+        ('detail', 'client', HTTPStatus.OK),
+        ('login', 'client', HTTPStatus.OK),
+        ('signup', 'client', HTTPStatus.OK),
+        ('edit', 'author_client', HTTPStatus.OK),
+        ('delete', 'author_client', HTTPStatus.OK),
+        ('edit', 'reader_client', HTTPStatus.NOT_FOUND),
+        ('delete', 'reader_client', HTTPStatus.NOT_FOUND),
     ],
 )
 def test_page_status_codes(
@@ -24,7 +22,6 @@ def test_page_status_codes(
     name,
     client_fixture,
     expected_status,
-    redirect_to_login,
 ):
     client = request.getfixturevalue(client_fixture)
     url = urls[name]
@@ -33,6 +30,22 @@ def test_page_status_codes(
 
     assert response.status_code == expected_status
 
-    if redirect_to_login:
-        expected_url = f"{urls['login']}?next={url}"
-        assert response.url == expected_url
+
+@pytest.mark.parametrize(
+    'name',
+    ('edit', 'delete')
+)
+def test_anonymous_redirect_to_login(
+    request,
+    urls,
+    name
+):
+    client = request.getfixturevalue('client')
+    url = urls[name]
+
+    response = client.get(url)
+
+    expected_url = f"{urls['login']}?next={url}"
+
+    assert response.status_code == HTTPStatus.FOUND
+    assert response.url == expected_url

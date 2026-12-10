@@ -76,10 +76,11 @@ def test_author_can_edit_own_comment(
 ):
     url = urls['edit']
     comment_count = Comment.objects.count()
+    form_data = {'text': 'Изменённый текст'}
 
     response = author_client.post(
         url,
-        data={'text': 'Изменённый текст'}
+        data=form_data
     )
 
     updated_comment = Comment.objects.get(pk=comment.pk)
@@ -88,7 +89,7 @@ def test_author_can_edit_own_comment(
     assert Comment.objects.count() == comment_count
     assert updated_comment.news == comment.news
     assert updated_comment.author == comment.author
-    assert updated_comment.text == 'Изменённый текст'
+    assert updated_comment.text == form_data['text']
 
 
 def test_author_can_delete_own_comment(
@@ -116,10 +117,11 @@ def test_reader_cannot_change_comment(
         urls,
 ):
     comment_count = Comment.objects.count()
+    form_data = {'text': 'Чужой комментарий'}
 
     response = reader_client.post(
         urls[action],
-        data={'text': 'Чужой комментарий'},
+        data=form_data,
     )
 
     update_comment = Comment.objects.get(pk=comment.pk)

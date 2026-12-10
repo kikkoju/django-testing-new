@@ -1,8 +1,7 @@
+from django.conf import settings
 from django.urls import reverse
 
 from news.forms import CommentForm
-
-NEWS_ON_PAGE_LIMIT = 10
 
 
 def test_news_count_on_page_is_limited(
@@ -12,7 +11,7 @@ def test_news_count_on_page_is_limited(
     response = author_client.get(reverse('news:home'))
     object_list = response.context['object_list']
 
-    assert len(object_list) == NEWS_ON_PAGE_LIMIT
+    assert len(object_list) == settings.NEWS_COUNT_ON_HOME_PAGE
 
 
 def test_news_are_sorted_newest_first(
@@ -21,7 +20,9 @@ def test_news_are_sorted_newest_first(
 ):
     response = author_client.get(reverse('news:home'))
     object_list = list(response.context['object_list'])
-    expected_news = list(reversed(news_list))[:NEWS_ON_PAGE_LIMIT]
+    expected_news = list(
+        reversed(news_list)
+    )[:settings.NEWS_COUNT_ON_HOME_PAGE]
 
     assert object_list == expected_news
 
